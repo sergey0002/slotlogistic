@@ -1,59 +1,65 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Slot Booking API — Логистический сервис бронирования
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Минимальный API для управления бронированием слотов (складские окна, доставка, прием клиентов) с защитой от оверсела и использованием «горячего» кеша.
 
-## About Laravel
+## 🚀 Основные возможности
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Бронирование слотов**: создание временных холдов и их подтверждение.
+- **Защита от оверсела**: строгий контроль остатка мест (`remaining`) через транзакции и пессимистические блокировки.
+- **Горячий кеш**: список доступных слотов кешируется с защитой от "cache stampede" (одновременного пересчета).
+- **Идемпотентность**: поддержка заголовка `Idempotency-Key` (UUID) для предотвращения дубликатов при повторных запросах.
+- **Слои архитектуры**: четкое разделение на контроллеры, сервисы (SlotService), модели и кастомные исключения.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 🛠 Технологический стек
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Backend**: Laravel 12, PHP 8.2+
+- **База данных**: MySQL 8.0+
+- **Очереди и Кеш**: по умолчанию используется драйвер `database` (для простоты запуска), легко переключается на Redis/RabbitMQ через `.env`.
 
-## Learning Laravel
+## 📌 Основные термины из ТЗ
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+- **Слот (Slot)** — окно времени или ресурс с ограниченной вместимостью (`capacity`).
+- **Холд (Hold)** — временная бронь места. Имеет TTL (время жизни) 5 минут.
+- **Оверсел (Oversell)** — ситуация, когда забронировано больше мест, чем доступно. Система блокирует такие действия (HTTP 409).
+- **Идемпотентность** — гарантия того, что повторный запрос с тем же ключом не создаст дубликат записи.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 🛣 API Эндпоинты
 
-## Laravel Sponsors
+| Метод  | Эндпоинт               | Описание                                      |
+| :----- | :--------------------- | :-------------------------------------------- |
+| `GET`  | `/api/slots/availability` | Список доступных слотов (кеш 5-15 сек)       |
+| `POST` | `/api/slots/{id}/hold`    | Создание временного холда (TTL 5 мин)         |
+| `POST` | `/api/holds/{id}/confirm` | Подтверждение холда (уменьшает `remaining`)   |
+| `DELETE`| `/api/holds/{id}`        | Отмена холда (возвращает место, если подтвержден) |
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## ⚙️ Установка и запуск (Docker)
 
-### Premium Partners
+Проект настроен для запуска в Docker контейнерах.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+1. **Клонируйте репозиторий**:
 
-## Contributing
+    ```bash
+    git clone https://github.com/sergey0002/slotlogistic.git
+    cd slotlogistic
+    ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+2. **Запустите сборку и контейнеры**:
 
-## Code of Conduct
+    ```bash
+    docker-compose up -d --build
+    ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+3. **Установите зависимости и выполните миграции**:
 
-## Security Vulnerabilities
+    ```bash
+    docker-compose exec php composer install
+    docker-compose exec php php artisan migrate --seed
+    ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## 🧪 Тестирование
 
-## License
+Запуск тестов внутри контейнера:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+docker-compose exec php php artisan test
+```
